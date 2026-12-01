@@ -20,8 +20,8 @@ export type Database = {
           code_claimed_at: string | null
           copy_paste: string | null
           created_at: string
-          customer_name: string
-          document: string
+          customer_name: string | null
+          document: string | null
           e2e: string | null
           error: string | null
           id: string
@@ -33,13 +33,14 @@ export type Database = {
           updated_at: string
           xpag_transaction_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           code_claimed_at?: string | null
           copy_paste?: string | null
           created_at?: string
-          customer_name: string
-          document: string
+          customer_name?: string | null
+          document?: string | null
           e2e?: string | null
           error?: string | null
           id?: string
@@ -56,8 +57,8 @@ export type Database = {
           code_claimed_at?: string | null
           copy_paste?: string | null
           created_at?: string
-          customer_name?: string
-          document?: string
+          customer_name?: string | null
+          document?: string | null
           e2e?: string | null
           error?: string | null
           id?: string
@@ -80,6 +81,7 @@ export type Database = {
           state: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           current_order_id?: string | null
           customer_name?: string | null
@@ -110,6 +112,7 @@ export type Database = {
           reply_status: string
           wa_message_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -143,6 +146,7 @@ export type Database = {
           status: string
           wa_message_id: string
         }
+        ComputedFields: never
         Insert: {
           errors?: Json | null
           provider_timestamp?: string | null
@@ -176,6 +180,7 @@ export type Database = {
           status: string
           wa_message_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           delivered_at?: string | null
@@ -213,18 +218,19 @@ export type Database = {
           event: string
           id: string
           next_attempt_at: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at: string | null
           processing_error: string | null
           received_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           delivery_id: string
           event: string
           id?: string
           next_attempt_at?: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
           received_at?: string
@@ -235,7 +241,7 @@ export type Database = {
           event?: string
           id?: string
           next_attempt_at?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
           received_at?: string
@@ -245,21 +251,22 @@ export type Database = {
       xpag_webhook_events: {
         Row: {
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at: string | null
           processing_error: string | null
           received_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
           received_at?: string
         }
         Update: {
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
           received_at?: string
