@@ -1,5 +1,3 @@
-import type { Botao } from "./fluxo";
-
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/whatsapp";
 
 type Db = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
@@ -41,21 +39,17 @@ export function enviarTexto(db: Db, phone: string, texto: string, replyTo?: stri
   return enviar(db, phone, "text", { type: "text", text: { body: texto, preview_url: true } }, replyTo);
 }
 
-export function enviarBotoes(db: Db, phone: string, texto: string, botoes: Botao[], replyTo?: string) {
-  return enviar(db, phone, "buttons", {
-    type: "interactive",
-    interactive: {
-      type: "button",
-      body: { text: texto.slice(0, 1024) },
-      action: { buttons: botoes.slice(0, 3).map((b) => ({ type: "reply", reply: { id: b.id, title: b.title.slice(0, 20) } })) },
-    },
-  }, replyTo);
-}
-
 export function enviarImagem(db: Db, phone: string, link: string, legenda: string, replyTo?: string) {
-  return enviar(db, phone, "image", { type: "image", image: { link, caption: legenda } }, replyTo);
+  return enviar(db, phone, "image", { type: "image", image: { link, caption: legenda.slice(0, 1024) } }, replyTo);
 }
 
 export function enviarVideo(db: Db, phone: string, link: string, legenda: string, replyTo?: string) {
   return enviar(db, phone, "video", { type: "video", video: { link, caption: legenda.slice(0, 1024) } }, replyTo);
+}
+
+export function enviarDocumento(db: Db, phone: string, link: string, filename: string, legenda: string, replyTo?: string) {
+  return enviar(db, phone, "document", {
+    type: "document",
+    document: { link, filename: filename.slice(0, 240), caption: legenda.slice(0, 1024) },
+  }, replyTo);
 }
