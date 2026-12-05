@@ -16,4 +16,5 @@
 - The `bubble` color token is reserved for the floating buy bubbles; never use it elsewhere.
 - WhatsApp sales bot: signed webhook at /api/public/whatsapp/webhook stores every delivery in whatsapp_webhook_events before processing; conversation logic is pure in src/lib/vendas/fluxo.ts so it stays testable.
 - XPag Pix webhooks are unsigned, so /api/public/xpag/webhook only releases access after re-checking the transaction with XPag's API.
-- Active WhatsApp checkout uses the static Pix configuration in src/lib/vendas/pix-estatico.ts; customer replies never prove payment, so static orders must remain pending until trusted seller confirmation is implemented.
+- Active WhatsApp checkout uses static Pix; only the server-configured WHATSAPP_SELLER_PHONE sender from a signature-verified webhook may approve an exact order UUID, with confirmation audit fields on the order, so customer replies never prove payment.
+- PDF delivery uses an atomic order lease and a persisted document checkpoint before the thank-you, so concurrent approvals and retries do not normally resend the document.

@@ -21,11 +21,16 @@ export type Database = {
           copy_paste: string | null
           created_at: string
           customer_name: string | null
+          delivery_claimed_at: string | null
           document: string | null
           e2e: string | null
+          ebook_sent_at: string | null
           error: string | null
           id: string
           link_sent_at: string | null
+          manual_confirmation_message_id: string | null
+          manual_confirmed_at: string | null
+          manual_confirmed_by: string | null
           paid_at: string | null
           phone: string
           qr_img: string | null
@@ -40,11 +45,16 @@ export type Database = {
           copy_paste?: string | null
           created_at?: string
           customer_name?: string | null
+          delivery_claimed_at?: string | null
           document?: string | null
           e2e?: string | null
+          ebook_sent_at?: string | null
           error?: string | null
           id?: string
           link_sent_at?: string | null
+          manual_confirmation_message_id?: string | null
+          manual_confirmed_at?: string | null
+          manual_confirmed_by?: string | null
           paid_at?: string | null
           phone: string
           qr_img?: string | null
@@ -58,11 +68,16 @@ export type Database = {
           copy_paste?: string | null
           created_at?: string
           customer_name?: string | null
+          delivery_claimed_at?: string | null
           document?: string | null
           e2e?: string | null
+          ebook_sent_at?: string | null
           error?: string | null
           id?: string
           link_sent_at?: string | null
+          manual_confirmation_message_id?: string | null
+          manual_confirmed_at?: string | null
+          manual_confirmed_by?: string | null
           paid_at?: string | null
           phone?: string
           qr_img?: string | null

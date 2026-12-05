@@ -12,6 +12,7 @@ import { confirmarPago } from "@/lib/vendas/processar.server";
 import { enviarDocumento, enviarTexto } from "@/lib/vendas/whatsapp.server";
 import { criarPix } from "@/lib/vendas/xpag.server";
 import { TEXTOS } from "@/lib/vendas/fluxo";
+import { bancoTeste } from "./vendas-banco-teste";
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -45,23 +46,8 @@ describe("Pix e entrega do e-book", () => {
       e2e: null,
       link_sent_at: null,
     };
-    const atualizacoes: Record<string, unknown>[] = [];
-    let primeiraAtualizacao = true;
-    const db = {
-      from: (table: string) => table === "pix_orders" ? {
-        update: (patch: Record<string, unknown>) => {
-          atualizacoes.push(patch);
-          if (primeiraAtualizacao) {
-            primeiraAtualizacao = false;
-            return { eq: () => ({ neq: async () => ({ error: null }) }) };
-          }
-          return { eq: async () => ({ error: null }) };
-        },
-        select: () => ({ eq: () => ({ single: async () => ({ data: order, error: null }) }) }),
-      } : {
-        update: () => ({ eq: async () => ({ error: null }) }),
-      },
-    };
+    const db = bancoTeste();
+    db.tables['pix_orders']?.push(order);
 
     await confirmarPago(db as never, order.id, null, "https://marmita-vitalstim.lovable.app");
 
@@ -72,6 +58,6 @@ describe("Pix e entrega do e-book", () => {
     );
     expect(enviarTexto).toHaveBeenCalledWith(expect.anything(), order.phone, TEXTOS.agradecimento);
     expect(vi.mocked(enviarDocumento).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(enviarTexto).mock.invocationCallOrder[0] ?? 0);
-    expect(atualizacoes.some((patch) => "link_sent_at" in patch)).toBe(true);
+    expect(db.tables['pix_orders']?.[0]?.['link_sent_at']).toEqual(expect.any(String));
   });
 });

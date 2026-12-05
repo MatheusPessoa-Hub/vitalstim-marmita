@@ -15,52 +15,7 @@ import { processarEvento } from "@/lib/vendas/processar.server";
 import { enviarTexto, enviarImagem, enviarDocumento } from "@/lib/vendas/whatsapp.server";
 import { criarPix, consultarTransacao } from "@/lib/vendas/xpag.server";
 
-type Row = Record<string, any>;
-
-/** Minimal persisted-query adapter: exercises the production conversation processor without sending real messages. */
-function bancoTeste() {
-  const tables: Record<string, Row[]> = {
-    wa_conversations: [{ phone: "5511999999999", state: "aguardando_resposta", current_order_id: null }],
-    wa_inbound_messages: [], pix_orders: [],
-  };
-  return {
-    tables,
-    from(table: string) {
-      const rows = tables[table];
-      if (!rows) throw new Error(`Unexpected table: ${table}`);
-      let filter = (_row: Row) => true;
-      let patch: Row | undefined;
-      const execute = () => {
-        const selected = rows.filter(filter);
-        if (patch) for (const row of selected) Object.assign(row, patch);
-        return { data: selected, error: null };
-      };
-      const query = {
-        upsert(row: Row, opts: { onConflict: string }) {
-          if (!rows.some((item) => item[opts.onConflict] === row[opts.onConflict])) {
-            rows.push({ reply_status: "pending", ...row });
-          }
-          return query;
-        },
-        insert(row: Row) { rows.push({ id: "11111111-1111-4111-8111-111111111111", status: "creating", code_claimed_at: null, ...row }); return query; },
-        update(row: Row) { patch = row; return query; },
-        select(_columns: string) { return query; },
-        eq(key: string, value: unknown) { const previous = filter; filter = (row) => previous(row) && row[key] === value; return query; },
-        or(_condition: string) { const previous = filter; filter = (row) => previous(row) && row['code_claimed_at'] === null; return query; },
-        single: async () => ({ data: execute().data[0], error: null }),
-        then(resolve: (result: ReturnType<typeof execute>) => unknown) { return Promise.resolve(execute()).then(resolve); },
-      };
-      return query;
-    },
-  };
-}
-
-function mensagem(id: string, body: string) {
-  return {
-    id, event: "whatsapp.message", processed_at: null, attempts: 0,
-    payload: { entry: [{ changes: [{ value: { messages: [{ id, from: "5511999999999", type: "text", text: { body } }] } }] }] },
-  };
-}
+import { bancoTeste, mensagem } from "./vendas-banco-teste";
 
 beforeEach(() => vi.clearAllMocks());
 

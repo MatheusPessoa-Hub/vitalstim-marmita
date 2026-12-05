@@ -4,6 +4,7 @@ import ebookAsset from "@/assets/oferta/150-palavras-profundas.pdf.asset.json";
 import { TEXTOS, proximoPasso, type Estado } from "./fluxo";
 import { enviarDocumento, enviarImagem, enviarTexto, enviarVideo } from "./whatsapp.server";
 import { PIX_ESTATICO } from "./pix-estatico";
+import { pedidoParaLiberar, vendedorAutorizado } from "./confirmacao-manual";
 
 export async function getDb() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -52,6 +53,11 @@ async function processarMensagem(db: Db, m: any, origin: string) {
 
   const { data: inbound } = must(await db.from("wa_inbound_messages").select("reply_status").eq("wa_message_id", m.id).single(), "inbound read");
   if (inbound.reply_status === "done" || inbound.reply_status === "unresolved") return;
+  if (vendedorAutorizado(phone, process.env["WHATSAPP_SELLER_PHONE"])) {
+    await processarVendedor(db, phone, texto, m.id, origin);
+    must(await db.from("wa_inbound_messages").update({ reply_status: "done" }).eq("wa_message_id", m.id), "seller reply done");
+    return;
+  }
   if (inbound.reply_status === "sending") {
     // A previous attempt may have sent part of the reply; do not blindly resend.
     try {
@@ -85,6 +91,45 @@ async function processarMensagem(db: Db, m: any, origin: string) {
     await db.from("wa_inbound_messages").update({ reply_status: "failed", reply_error: String(e).slice(0, 2000) }).eq("wa_message_id", m.id);
     throw e;
   }
+}
+
+/** Only called for a configured sender from the signature-verified webhook. */
+async function processarVendedor(db: Db, phone: string, texto: string | undefined, messageId: string, origin: string) {
+  if (texto?.trim().toLowerCase() === "pedidos") {
+    const { data: pedidos } = must(await db.from("pix_orders")
+      .select("id,phone,amount,status").in("status", ["pending", "paid"])
+      .eq("copy_paste", PIX_ESTATICO.copyPaste).is("link_sent_at", null)
+      .order("created_at", { ascending: false }).limit(10), "seller orders");
+    const lista = pedidos.map((pedido) =>
+      `Pedido: ${pedido.id}\nCliente: +${pedido.phone}\nValor: R$ ${Number(pedido.amount).toFixed(2).replace(".", ",")}\n${pedido.status === "paid" ? "Recebimento confirmado; entrega pendente." : "Aguardando sua conferência no banco."}\nPara liberar: liberar ${pedido.id}`
+    ).join("\n\n");
+    await enviarTexto(db, phone, lista || "Não há pedidos pendentes de confirmação ou entrega.", messageId);
+    return;
+  }
+  const orderId = pedidoParaLiberar(texto);
+  if (!orderId) {
+    await enviarTexto(db, phone, "Olá! Envie pedidos para consultar os 10 pedidos mais recentes ainda não entregues. Após conferir no banco o recebimento de R$ 17,90 e identificar o cliente, envie liberar seguido do código do pedido. Nunca libere apenas com base no comprovante enviado pelo cliente.", messageId);
+    return;
+  }
+  const { data: order, error } = await db.from("pix_orders").select("*").eq("id", orderId).maybeSingle();
+  if (error) throw new Error("seller order lookup failed");
+  if (!order || order.copy_paste !== PIX_ESTATICO.copyPaste || Number(order.amount) !== PRECO || !["pending", "paid"].includes(order.status)) {
+    await enviarTexto(db, phone, "Pedido não encontrado ou não disponível para confirmação manual. Envie pedidos para consultar.", messageId);
+    return;
+  }
+  if (order.link_sent_at) {
+    await enviarTexto(db, phone, "O PDF e o agradecimento deste pedido já foram enviados. Nenhum novo envio foi feito.", messageId);
+    return;
+  }
+  const now = new Date().toISOString();
+  must(await db.from("pix_orders").update({
+    status: "paid", paid_at: now, updated_at: now,
+    manual_confirmed_by: phone, manual_confirmation_message_id: messageId, manual_confirmed_at: now,
+  }).eq("id", orderId).eq("status", "pending"), "manual payment confirmation");
+  const entregue = await confirmarPago(db, orderId, order.e2e, origin);
+  await enviarTexto(db, phone, entregue
+    ? "Recebimento confirmado por você. O PDF e o agradecimento foram enviados ao cliente. Que Jesus abençoe!"
+    : "A entrega deste pedido já está em andamento. Aguarde alguns minutos antes de consultar novamente.", messageId);
 }
 
 // Copy-paste goes first: it is the essential part and must arrive even if the
@@ -163,15 +208,35 @@ export function pagamentoValido(c: { status: string; amount: number; type?: stri
 
 /** Marks the order as paid once and sends the PDF and thank-you message once. */
 export async function confirmarPago(db: Db, orderId: string, e2e: string | null, origin: string) {
+  const { data: antes } = must(await db.from("pix_orders").select("*").eq("id", orderId).single(), "order before delivery");
+  // Neither a customer message nor the unsigned legacy Pix callback can approve static Pix.
+  if (antes.copy_paste === PIX_ESTATICO.copyPaste && (!antes.manual_confirmed_by || !antes.manual_confirmed_at || antes.status !== "paid")) {
+    throw new Error("Static Pix requires trusted seller confirmation");
+  }
   must(await db.from("pix_orders").update({
     status: "paid", e2e, paid_at: new Date().toISOString(), updated_at: new Date().toISOString(),
   }).eq("id", orderId).neq("status", "paid"), "order paid");
   const { data: order } = must(await db.from("pix_orders").select("*").eq("id", orderId).single(), "order read");
-  if (order.link_sent_at) return;
-  await enviarDocumento(db, order.phone, `${origin}${ebookAsset.url}`, "150 Palavras Profundas.pdf", TEXTOS.ebookLegenda);
-  await enviarTexto(db, order.phone, TEXTOS.agradecimento);
-  must(await db.from("pix_orders").update({ link_sent_at: new Date().toISOString() }).eq("id", orderId), "ebook sent");
-  must(await db.from("wa_conversations").update({ state: "pago" }).eq("phone", order.phone), "conv paid");
+  if (order.link_sent_at) return true;
+  const limite = new Date(Date.now() - 5 * 60_000).toISOString();
+  const { data: claim } = must(await db.from("pix_orders").update({ delivery_claimed_at: new Date().toISOString() })
+    .eq("id", orderId).is("link_sent_at", null)
+    .or(`delivery_claimed_at.is.null,delivery_claimed_at.lt.${limite}`).select("id"), "delivery claim");
+  if (!claim.length) return false;
+  try {
+    if (!order.ebook_sent_at) {
+      await enviarDocumento(db, order.phone, `${origin}${ebookAsset.url}`, "150 Palavras Profundas.pdf", TEXTOS.ebookLegenda);
+      must(await db.from("pix_orders").update({ ebook_sent_at: new Date().toISOString() }).eq("id", orderId), "pdf sent");
+    }
+    await enviarTexto(db, order.phone, TEXTOS.agradecimento);
+    must(await db.from("pix_orders").update({ link_sent_at: new Date().toISOString() }).eq("id", orderId), "ebook sent");
+    must(await db.from("wa_conversations").update({ state: "pago" }).eq("phone", order.phone), "conv paid");
+    return true;
+  } catch (error) {
+    // The PDF checkpoint survives a failed thank-you; a retry skips the document.
+    await db.from("pix_orders").update({ delivery_claimed_at: null }).eq("id", orderId);
+    throw error;
+  }
 }
 
 /** Bounded recovery of unfinished webhook rows, fair by next_attempt_at. */
