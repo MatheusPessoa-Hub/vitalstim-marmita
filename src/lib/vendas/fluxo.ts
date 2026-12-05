@@ -20,12 +20,12 @@ export const TEXTOS = {
   pergunta:
     `Você gostaria de prosseguir com a compra do e-book por *${PRECO_TEXTO}*?\n\nQuando você responder esta mensagem, eu já envio o QR Code e o código Pix copia e cola. Não precisa informar nome nem CPF. Fico à disposição. 🙏`,
   pixIntro:
-    `Obrigado pela confiança! Preparei seu Pix de *${PRECO_TEXTO}* para o e-book *150 Palavras Profundas*.\n\nPara pagar, copie o código que enviarei na próxima mensagem e cole no aplicativo do seu banco.`,
+    `Obrigado pela confiança! O valor do e-book *150 Palavras Profundas* é *${PRECO_TEXTO}*.\n\nCopie o código que enviarei na próxima mensagem e cole no aplicativo do seu banco. Como este Pix não tem valor preenchido, informe *${PRECO_TEXTO}* e confira o destinatário *MATHEUS DE L S PESSOA* antes de confirmar.`,
   pixAviso:
-    "Também enviarei o QR Code logo em seguida. Assim que o banco confirmar o pagamento, seu e-book chega automaticamente aqui no WhatsApp.\n\nO Pix vale por 24 horas. Se precisar de qualquer ajuda, pode me chamar.",
+    "Também enviarei o QR Code logo em seguida. Após pagar, por gentileza, envie o comprovante aqui na conversa para conferência. A entrega do PDF depende da confirmação do recebimento. Se precisar de ajuda, estou à disposição. 🙏",
   qrLegenda: "📲 Você também pode escanear este QR Code no aplicativo do seu banco.",
   aguardando:
-    "Ainda não identifiquei a confirmação do pagamento, mas não se preocupe: às vezes leva alguns instantes. Assim que for confirmado, enviarei seu e-book aqui. 🙏",
+    "Obrigado pela sua mensagem! Se já fez o Pix, envie o comprovante aqui, por gentileza. O recebimento precisa ser conferido antes da entrega do e-book; neste momento, não há confirmação automática pelo banco. Agradeço pela compreensão. 🙏",
   semPix: "Vou preparar um novo Pix para você. Só um momento, por favor.",
   pixVencido: "O Pix anterior venceu, mas não há problema. Vou gerar um novo para você agora.",
   erroPix:

@@ -3,7 +3,7 @@ import videoAsset from "@/assets/oferta/previa-150-palavras.mp4.asset.json";
 import ebookAsset from "@/assets/oferta/150-palavras-profundas.pdf.asset.json";
 import { TEXTOS, proximoPasso, type Estado } from "./fluxo";
 import { enviarDocumento, enviarImagem, enviarTexto, enviarVideo } from "./whatsapp.server";
-import { consultarTransacao, criarPix } from "./xpag.server";
+import { PIX_ESTATICO } from "./pix-estatico";
 
 export async function getDb() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -100,7 +100,7 @@ async function enviarCodigoPix(db: Db, phone: string, orderId: string, copyPaste
   await enviarTexto(db, phone, copyPaste, replyTo);
   await enviarTexto(db, phone, TEXTOS.pixAviso, replyTo);
   try {
-    await enviarImagem(db, phone, `${origin}/api/public/pix/${orderId}`, TEXTOS.qrLegenda, replyTo);
+    await enviarImagem(db, phone, `${origin}${PIX_ESTATICO.qrPath}`, TEXTOS.qrLegenda, replyTo);
   } catch (e) {
     console.error("QR image send failed; copy-paste already sent", e);
   }
@@ -111,7 +111,7 @@ async function retomarPix(db: Db, phone: string, origin: string, replyTo: string
   const { data: conv } = await db.from("wa_conversations").select("state,current_order_id").eq("phone", phone).single();
   if (conv?.state !== "aguardando_pix" || !conv.current_order_id) return false;
   const { data: order } = await db.from("pix_orders").select("id,status,copy_paste").eq("id", conv.current_order_id).single();
-  if (!order || order.status !== "pending" || !order.copy_paste) return false;
+  if (!order || order.status !== "pending" || order.copy_paste !== PIX_ESTATICO.copyPaste) return false;
   await enviarCodigoPix(db, phone, order.id, order.copy_paste, origin, replyTo);
   return true;
 }
@@ -122,20 +122,17 @@ async function gerarPix(db: Db, phone: string, origin: string, replyTo: string) 
   }).select("id").single(), "order insert");
 
   try {
-    const pix = await criarPix({
-      amount: PRECO, externalId: order.id, webhookUrl: `${origin}/api/public/xpag/webhook`,
-    });
     must(await db.from("pix_orders").update({
-      status: "pending", xpag_transaction_id: pix.transactionId, copy_paste: pix.copyPaste,
-      qr_img: pix.qrImg ?? pix.qrUrl, updated_at: new Date().toISOString(),
+      status: "pending", xpag_transaction_id: null, copy_paste: PIX_ESTATICO.copyPaste,
+      qr_img: `${origin}${PIX_ESTATICO.qrPath}`, updated_at: new Date().toISOString(),
     }).eq("id", order.id), "order update");
     must(await db.from("wa_conversations").update({ current_order_id: order.id }).eq("phone", phone), "conv order");
 
-    await enviarCodigoPix(db, phone, order.id, pix.copyPaste, origin, replyTo);
+    await enviarCodigoPix(db, phone, order.id, PIX_ESTATICO.copyPaste, origin, replyTo);
   } catch (e) {
-    const { data: atual } = await db.from("pix_orders").select("xpag_transaction_id").eq("id", order.id).single();
-    if (atual?.xpag_transaction_id) {
-      // Pix was created; only the WhatsApp send failed. Keep the order payable.
+    const { data: atual } = await db.from("pix_orders").select("copy_paste").eq("id", order.id).single();
+    if (atual?.copy_paste) {
+      // Static Pix was stored; only the WhatsApp send failed. Keep the order pending.
       await db.from("wa_conversations").update({ state: "aguardando_pix" }).eq("phone", phone);
       throw e;
     }
@@ -153,14 +150,9 @@ async function conferirPix(db: Db, phone: string, orderId: string | null, origin
   }
   const { data: order } = must(await db.from("pix_orders").select("*").eq("id", orderId).single(), "order read");
   if (order.status === "paid") return confirmarPago(db, order.id, order.e2e, origin);
-  if (order.xpag_transaction_id) {
-    const c = await consultarTransacao(order.xpag_transaction_id);
-    if (pagamentoValido(c, Number(order.amount))) return confirmarPago(db, order.id, c.e2e, origin);
-    if (c.status === "expired") {
-      await enviarTexto(db, phone, TEXTOS.pixVencido, replyTo);
-      await gerarPix(db, phone, origin, replyTo);
-      return;
-    }
+  if (order.copy_paste !== PIX_ESTATICO.copyPaste) {
+    await gerarPix(db, phone, origin, replyTo);
+    return;
   }
   await enviarTexto(db, phone, TEXTOS.aguardando, replyTo);
 }

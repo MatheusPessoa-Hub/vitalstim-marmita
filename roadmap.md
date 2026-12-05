@@ -6,3 +6,9 @@
 - [x] Enviar o PDF após pagamento confirmado, com agradecimento, boa leitura e bênçãos de Jesus.
 - [x] Atualizar testes e validar o fluxo completo sem botões e sem dados pessoais.
 - [x] Conferir build, salvar alterações no histórico e orientar a publicação/teste real.
+
+## Pix enviado pelo vendedor
+- [x] Conferir e hospedar o QR Code enviado.
+- [x] Substituir a geração XPAG pelo QR Code e copia e cola fixos, sem liberar PDF por resposta do cliente.
+- [x] Testar o envio e a ausência de confirmação automática (12 testes passaram; envio real no WhatsApp depende de publicação e teste com outro celular).
+- [ ] Definir a liberação do PDF — aguardando escolha do vendedor sobre confirmação manual ou outra integração.
