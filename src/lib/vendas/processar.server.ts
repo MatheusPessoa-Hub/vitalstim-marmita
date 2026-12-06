@@ -1,4 +1,4 @@
-import { PRECO } from "@/lib/checkout";
+import { PRECO, PRECO_TEXTO } from "@/lib/checkout";
 import videoAsset from "@/assets/oferta/previa-150-palavras.mp4.asset.json";
 import ebookAsset from "@/assets/oferta/150-palavras-profundas.pdf.asset.json";
 import { TEXTOS, proximoPasso, type Estado } from "./fluxo";
@@ -97,18 +97,18 @@ async function processarMensagem(db: Db, m: any, origin: string) {
 async function processarVendedor(db: Db, phone: string, texto: string | undefined, messageId: string, origin: string) {
   if (texto?.trim().toLowerCase() === "pedidos") {
     const { data: pedidos } = must(await db.from("pix_orders")
-      .select("id,phone,amount,status").in("status", ["pending", "paid"])
+      .select("id,phone,amount,status,error").in("status", ["pending", "paid"])
       .eq("copy_paste", PIX_ESTATICO.copyPaste).is("link_sent_at", null)
       .order("created_at", { ascending: false }).limit(10), "seller orders");
     const lista = pedidos.map((pedido) =>
-      `Pedido: ${pedido.id}\nCliente: +${pedido.phone}\nValor: R$ ${Number(pedido.amount).toFixed(2).replace(".", ",")}\n${pedido.status === "paid" ? "Recebimento confirmado; entrega pendente." : "Aguardando sua conferência no banco."}\nPara liberar: liberar ${pedido.id}`
+      `Pedido: ${pedido.id}\nCliente: +${pedido.phone}\nValor: R$ ${Number(pedido.amount).toFixed(2).replace(".", ",")}\n${pedido.status === "paid" ? "Recebimento confirmado; entrega pendente." : "Aguardando sua conferência no banco."}${pedido.error ? `\nAtenção: ${pedido.error}` : ""}\nPara liberar: liberar ${pedido.id}`
     ).join("\n\n");
     await enviarTexto(db, phone, lista || "Não há pedidos pendentes de confirmação ou entrega.", messageId);
     return;
   }
   const orderId = pedidoParaLiberar(texto);
   if (!orderId) {
-    await enviarTexto(db, phone, "Olá! Envie pedidos para consultar os 10 pedidos mais recentes ainda não entregues. Após conferir no banco o recebimento de R$ 17,90 e identificar o cliente, envie liberar seguido do código do pedido. Nunca libere apenas com base no comprovante enviado pelo cliente.", messageId);
+    await enviarTexto(db, phone, `Olá! Envie pedidos para consultar os 10 pedidos mais recentes ainda não entregues. Após conferir no banco o recebimento de ${PRECO_TEXTO} e identificar o cliente, envie liberar seguido do código do pedido. Nunca libere apenas com base no comprovante enviado pelo cliente.`, messageId);
     return;
   }
   const { data: order, error } = await db.from("pix_orders").select("*").eq("id", orderId).maybeSingle();
@@ -129,7 +129,7 @@ async function processarVendedor(db: Db, phone: string, texto: string | undefine
   const entregue = await confirmarPago(db, orderId, order.e2e, origin);
   await enviarTexto(db, phone, entregue
     ? "Recebimento confirmado por você. O PDF e o agradecimento foram enviados ao cliente. Que Jesus abençoe!"
-    : "A entrega deste pedido já está em andamento. Aguarde alguns minutos antes de consultar novamente.", messageId);
+    : "Existe um envio reservado para este pedido; nenhum PDF adicional foi enviado. Consulte pedidos e confira a conversa do cliente antes de reenviar manualmente.", messageId);
 }
 
 // Copy-paste goes first: it is the essential part and must arrive even if the
@@ -194,7 +194,10 @@ async function conferirPix(db: Db, phone: string, orderId: string | null, origin
     return;
   }
   const { data: order } = must(await db.from("pix_orders").select("*").eq("id", orderId).single(), "order read");
-  if (order.status === "paid") return confirmarPago(db, order.id, order.e2e, origin);
+  if (order.status === "paid") {
+    await confirmarPago(db, order.id, order.e2e, origin);
+    return;
+  }
   if (order.copy_paste !== PIX_ESTATICO.copyPaste) {
     await gerarPix(db, phone, origin, replyTo);
     return;
@@ -218,10 +221,9 @@ export async function confirmarPago(db: Db, orderId: string, e2e: string | null,
   }).eq("id", orderId).neq("status", "paid"), "order paid");
   const { data: order } = must(await db.from("pix_orders").select("*").eq("id", orderId).single(), "order read");
   if (order.link_sent_at) return true;
-  const limite = new Date(Date.now() - 5 * 60_000).toISOString();
   const { data: claim } = must(await db.from("pix_orders").update({ delivery_claimed_at: new Date().toISOString() })
     .eq("id", orderId).is("link_sent_at", null)
-    .or(`delivery_claimed_at.is.null,delivery_claimed_at.lt.${limite}`).select("id"), "delivery claim");
+    .is("delivery_claimed_at", null).select("id"), "delivery claim");
   if (!claim.length) return false;
   try {
     if (!order.ebook_sent_at) {
@@ -233,8 +235,13 @@ export async function confirmarPago(db: Db, orderId: string, e2e: string | null,
     must(await db.from("wa_conversations").update({ state: "pago" }).eq("phone", order.phone), "conv paid");
     return true;
   } catch (error) {
-    // The PDF checkpoint survives a failed thank-you; a retry skips the document.
-    await db.from("pix_orders").update({ delivery_claimed_at: null }).eq("id", orderId);
+    // Retry only an explicit provider rejection. A timeout/unknown outcome must
+    // keep the reservation for operator review, not risk sending another PDF.
+    const conhecido = /WhatsApp send failed \[\d{3}\]/.test(String(error));
+    must(await db.from("pix_orders").update({
+      error: conhecido ? "Envio recusado pelo WhatsApp; pode tentar novamente." : "Resultado do envio incerto; confira a conversa antes de reenviar manualmente.",
+      ...(conhecido ? { delivery_claimed_at: null } : {}),
+    }).eq("id", orderId), "delivery failure recorded");
     throw error;
   }
 }

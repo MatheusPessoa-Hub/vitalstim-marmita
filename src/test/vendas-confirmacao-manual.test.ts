@@ -65,7 +65,7 @@ describe("Liberação manual pelo vendedor", () => {
 
   it("retoma apenas o agradecimento se ele falhou após o envio do PDF", async () => {
     const db = await pedidoPendente();
-    vi.mocked(enviarTexto).mockRejectedValueOnce(new Error("Falha temporária"));
+    vi.mocked(enviarTexto).mockRejectedValueOnce(new Error("WhatsApp send failed [400]: rejeitado"));
     await expect(processarEvento(db as never, mensagem("vendedor-falha", `liberar ${pedido}`, vendedor), origin)).rejects.toThrow();
     expect(db.tables['pix_orders']?.[0]?.['ebook_sent_at']).toEqual(expect.any(String));
     await processarEvento(db as never, mensagem("vendedor-retry", `liberar ${pedido}`, vendedor), origin);
@@ -79,6 +79,16 @@ describe("Liberação manual pelo vendedor", () => {
     expect(enviarTexto).toHaveBeenCalledWith(expect.anything(), vendedor, expect.stringContaining(pedido), "lista");
     expect(db.tables['wa_conversations']).toHaveLength(1);
     expect(enviarDocumento).not.toHaveBeenCalled();
+  });
+
+  it("não reenvia o PDF quando o resultado do envio anterior é incerto", async () => {
+    const db = await pedidoPendente();
+    vi.mocked(enviarDocumento).mockRejectedValueOnce(new Error("Timeout"));
+    await expect(processarEvento(db as never, mensagem("timeout", `liberar ${pedido}`, vendedor), origin)).rejects.toThrow("Timeout");
+    await processarEvento(db as never, mensagem("novo-comando", `liberar ${pedido}`, vendedor), origin);
+    expect(enviarDocumento).toHaveBeenCalledTimes(1);
+    expect(db.tables['pix_orders']?.[0]?.['error']).toContain("incerto");
+    expect(db.tables['pix_orders']?.[0]?.['link_sent_at']).toBeNull();
   });
 
   it("não aprova pedidos inexistentes ou com valor diferente de R$ 17,90", async () => {

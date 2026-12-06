@@ -12,6 +12,6 @@
 - [x] Substituir a geração XPAG pelo QR Code e copia e cola fixos, sem liberar PDF por resposta do cliente.
 - [x] Testar o envio e a ausência de confirmação automática (12 testes passaram; envio real no WhatsApp depende de publicação e teste com outro celular).
 - [x] Definir a liberação do PDF — vendedor escolheu confirmar manualmente o recebimento.
-- [ ] Implementar comando exclusivo do vendedor para confirmar o Pix e enviar PDF e agradecimento.
-- [ ] Validar autorização, pagamento pendente e proteção contra envio duplicado.
+- [x] Implementar comandos pedidos e liberar com código do pedido, exclusivos do vendedor, para confirmar o Pix e enviar PDF e agradecimento.
+- [x] Validar autorização, pagamento pendente e proteção contra envio duplicado (testes automatizados; teste real depende de número autorizado e publicação).
 - [ ] Ativar o número pessoal autorizado — aguardando o número do vendedor, diferente do WhatsApp da loja.
