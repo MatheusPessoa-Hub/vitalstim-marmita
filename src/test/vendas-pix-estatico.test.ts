@@ -24,7 +24,7 @@ describe("Pix estático enviado pelo vendedor", () => {
     const db = bancoTeste();
     await processarEvento(db as never, mensagem("m1", "sim"), "https://marmita-vitalstim.lovable.app");
     expect(enviarTexto).toHaveBeenCalledWith(expect.anything(), "5511999999999",
-      "00020101021126360014br.gov.bcb.pix0114+55119451278845204000053039865802BR5921MATHEUS DE L S PESSOA6009GUARULHOS62070503***6304383E", "m1");
+      "00020101021126360014br.gov.bcb.pix0114+5511945127884520400005303986540517.905802BR5921MATHEUS DE L S PESSOA6009GUARULHOS62070503***63048A3C", "m1");
     expect(enviarImagem).toHaveBeenCalledWith(expect.anything(), "5511999999999",
       `https://marmita-vitalstim.lovable.app${PIX_ESTATICO.qrPath}`, expect.any(String), "m1");
     expect(criarPix).not.toHaveBeenCalled();
