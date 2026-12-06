@@ -14,4 +14,5 @@
 - [x] Definir a liberação do PDF — vendedor escolheu confirmar manualmente o recebimento.
 - [x] Implementar comandos pedidos e liberar com código do pedido, exclusivos do vendedor, para confirmar o Pix e enviar PDF e agradecimento.
 - [x] Validar autorização, pagamento pendente e proteção contra envio duplicado (testes automatizados; teste real depende de número autorizado e publicação).
-- [ ] Ativar o número pessoal autorizado — aguardando o número do vendedor, diferente do WhatsApp da loja.
+- [x] Cadastrar o número pessoal autorizado em configuração protegida; conferido que é diferente do WhatsApp da loja.
+- [ ] Publicar e testar os comandos pedidos e liberar no WhatsApp — depende de publicação e mensagem enviada pelo vendedor; não realizar compra ou liberar pedidos reais como teste.
